@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a4fa3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="どこ停めた">
+<title>どこ停めた</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{--blue:#0a4fa3;--yel:#ffd400;--bg:#f2f4f7;--card:#fff;--ink:#111a26;--sub:#5b6676;--line:#dde2ea}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#162033;--ink:#eef2f8;--sub:#9aa6b8;--line:#26334b}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+.p{width:34px;height:34px;border-radius:8px;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:800;font-size:22px;line-height:1}
+header h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.02em}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 40px)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:800;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+</style>
+<header><div class="p">P</div><h1>どこ停めた</h1></header>
+<main>
+
+<style>
+#empty{background:var(--blue);color:#fff;border-radius:20px;padding:40px 20px 32px;text-align:center}
+#empty h2{margin:0 0 6px;font-size:30px;line-height:1.15;font-weight:800}
+#empty p{margin:0 auto;max-width:28em;opacity:.85}
+.shoot{margin:28px auto 18px;width:168px;height:168px;border-radius:50%;border:0;background:var(--yel);color:#111;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 10px rgba(255,255,255,.12)}
+.shoot svg{width:64px;height:64px}
+.shoot span{display:block;font-weight:800;font-size:18px;margin-top:-18px}
+.shoot:active{transform:scale(.97)}
+#empty small{display:block;opacity:.7;font-size:13px}
+</style>
+<section id="empty">
+  <h2>停めたら、撮るだけ。</h2>
+  <p>写真と今いる場所をいっしょに保存します。</p>
+  <button class="shoot" id="shoot1" aria-label="写真を撮って保存">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>撮る</span></div>
+  </button>
+  <small>はじめてのときは、位置情報の許可を聞かれます</small>
+</section>
+
+<style>
+#now{display:grid;gap:12px}
+.photo{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.stat b{display:block;font-size:26px;line-height:1.1;font-weight:800}
+.stat span{font-size:13px;color:var(--sub)}
+#memo{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+#map{height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#cfd6df}
+#map.fixing{outline:3px solid var(--yel)}
+#gpsnote{margin:-4px 2px 0;font-size:13px;color:var(--sub)}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pin{width:40px;height:40px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--blue);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center}
+.pin b{transform:rotate(45deg);color:#fff;font:800 18px "M PLUS Rounded 1c",sans-serif}
+.me{width:18px;height:18px;border-radius:50%;background:#1a8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,140,255,.25)}
+</style>
+<section id="now" class="hidden">
+  <div class="photo"><img id="pic" alt="停めた場所の写真"></div>
+  <div class="stats">
+    <div class="stat"><span>停めてから</span><b id="elapsed">-</b></div>
+    <div class="stat"><span>車まで</span><b id="dist">-</b></div>
+  </div>
+  <input id="memo" placeholder="メモ（例：B2 柱F-12）" autocomplete="off" aria-label="メモ">
+  <div id="map"></div>
+  <p id="gpsnote"></p>
+  <div class="row">
+    <a id="route" class="btn primary" href="#" target="_blank" rel="noopener">Googleマップで戻る</a>
+    <button id="fix" class="btn">位置を直す</button>
+  </div>
+  <div class="row3">
+    <button id="retake" class="btn">撮り直す</button>
+    <button id="done" class="btn">車に戻った</button>
+  </div>
+</section>
+
+<style>
+#hist h3{margin:28px 2px 10px;font-size:17px}
+#hist ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#hist li{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+#hist img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block;background:#000}
+#hist .t{font-weight:800}
+#hist .m{font-size:14px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hist a{font-size:14px;color:var(--blue);font-weight:800}
+#hist .x{width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:22px;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:#111a26;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:2000;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<section id="hist" class="hidden">
+  <h3>これまでの記録</h3>
+  <ul id="list"></ul>
+</section>
+</main>
+
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'dokotometa.v1';
+let S = {cur: null, hist: []};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = Object.assign(S, s); } catch (e) {}
+
+function save() {
+  for (;;) {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return; }
+    catch (e) {
+      if (S.hist.length) S.hist.pop();
+      else { toast('保存できませんでした（容量不足）'); return; }
+    }
+  }
+}
+
+let tt;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function getPos() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('no geo'));
+    navigator.geolocation.getCurrentPosition(
+      p => res({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}),
+      rej, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+  });
+}
+
+async function shrink(file, max, q) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// ---- capture ----
+let pending = null, retaking = false;
+function startCapture(isRetake) {
+  retaking = isRetake;
+  pending = getPos();          // 位置取得はボタンを押した瞬間に開始
+  pending.catch(() => {});
+  $('cam').value = '';
+  $('cam').click();
+}
+$('shoot1').addEventListener('click', () => startCapture(false));
+$('retake').addEventListener('click', () => startCapture(true));
+
+$('cam').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  toast('保存中…');
+  let img, thumb;
+  try { img = await shrink(f, 1280, .72); thumb = await shrink(f, 200, .6); }
+  catch (err) { toast('写真を読み込めませんでした'); return; }
+  const memo = retaking && S.cur ? S.cur.memo : '';
+  const rec = {id: Date.now(), t: Date.now(), img, thumb, memo, lat: null, lng: null, acc: null};
+  S.cur = rec; save(); $('gpsnote').textContent = ''; render();
+  try {
+    const p = await pending;
+    if (S.cur && S.cur.id === rec.id && S.cur.lat == null) {
+      Object.assign(S.cur, p); save(); render(true);
+      toast('写真と場所を保存しました');
+    }
+  } catch (err) {
+    if (S.cur && S.cur.id === rec.id) {
+      $('gpsnote').textContent = '位置が取れませんでした。地図をタップして車の場所を置いてください。';
+      toast('写真を保存しました（位置なし）');
+    }
+  }
+});
+
+// ---- map ----
+let map, carM, meM, fixing = false, watchId = null, me = null;
+function ensureMap() {
+  if (map || typeof L === 'undefined') return;
+  map = L.map('map', {zoomControl: false}).setView([35.68, 139.76], 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+  map.on('click', e => {
+    if (!S.cur) return;
+    if (fixing || S.cur.lat == null) setCar(e.latlng.lat, e.latlng.lng);
+  });
+}
+const carIcon = () => L.divIcon({className: '', html: '<div class="pin"><b>P</b></div>', iconSize: [40, 40], iconAnchor: [20, 44]});
+const meIcon = () => L.divIcon({className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9]});
+
+function setCar(lat, lng) {
+  Object.assign(S.cur, {lat, lng, acc: null}); save();
+  $('gpsnote').textContent = '車の位置を更新しました。';
+  drawMap(false); updateInfo();
+}
+
+function drawMap(fit) {
+  ensureMap();
+  if (!map) { $('gpsnote').textContent = '地図を読み込めませんでした（オフラインかも）。'; return; }
+  setTimeout(() => map.invalidateSize(), 50);
+  const c = S.cur;
+  if (c.lat != null) {
+    if (!carM) {
+      carM = L.marker([c.lat, c.lng], {icon: carIcon(), draggable: false}).addTo(map);
+      carM.on('dragend', () => { const ll = carM.getLatLng(); setCar(ll.lat, ll.lng); });
+    } else carM.setLatLng([c.lat, c.lng]);
+    if (fit) map.setView([c.lat, c.lng], 18);
+  } else if (carM) { map.removeLayer(carM); carM = null; }
+  $('route').href = c.lat != null
+    ? `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}&travelmode=walking`
+    : '#';
+}
+
+function startWatch() {
+  if (watchId != null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    me = {lat: p.coords.latitude, lng: p.coords.longitude};
+    if (map) {
+      if (!meM) meM = L.marker([me.lat, me.lng], {icon: meIcon(), interactive: false}).addTo(map);
+      else meM.setLatLng([me.lat, me.lng]);
+    }
+    updateInfo();
+  }, () => {}, {enableHighAccuracy: true, maximumAge: 5000});
+}
+function stopWatch() {
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; me = null;
+  if (meM && map) { map.removeLayer(meM); meM = null; }
+}
+
+$('fix').addEventListener('click', () => {
+  if (!carM && !fixing) { toast('地図をタップして位置を置いてください'); }
+  fixing = !fixing;
+  $('fix').textContent = fixing ? 'これでOK' : '位置を直す';
+  $('map').classList.toggle('fixing', fixing);
+  if (carM) fixing ? carM.dragging.enable() : carM.dragging.disable();
+  if (fixing) $('gpsnote').textContent = 'ピンを動かすか、地図をタップして直してください。';
+});
+
+// ---- info ----
+function dist(a, b) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmtElapsed(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'たった今';
+  if (m < 60) return m + '分';
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}時間${m % 60}分` : `${Math.floor(h / 24)}日${h % 24}時間`;
+}
+function updateInfo() {
+  const c = S.cur; if (!c) return;
+  $('elapsed').textContent = fmtElapsed(Date.now() - c.t);
+  if (me && c.lat != null) {
+    const d = dist(me, c);
+    $('dist').textContent = d < 1000 ? `約${Math.round(d / 10) * 10}m` : `${(d / 1000).toFixed(1)}km`;
+  } else $('dist').textContent = '-';
+}
+setInterval(updateInfo, 30000);
+
+$('memo').addEventListener('input', e => { if (S.cur) { S.cur.memo = e.target.value; save(); } });
+
+$('done').addEventListener('click', () => {
+  if (!S.cur) return;
+  const {t, memo, lat, lng, thumb} = S.cur;
+  S.hist.unshift({t, memo, lat, lng, thumb});
+  S.hist = S.hist.slice(0, 20);
+  S.cur = null; save();
+  if (fixing) $('fix').click();
+  render(); toast('おつかれさまでした');
+});
+
+// ---- history ----
+function fmtDate(t) {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function renderHist() {
+  $('hist').classList.toggle('hidden', !S.hist.length);
+  $('list').innerHTML = S.hist.map((h, i) => `
+    <li>
+      <img src="${esc(h.thumb)}" alt="">
+      <div>
+        <div class="t">${esc(fmtDate(h.t))}</div>
+        <div class="m">${esc(h.memo) || 'メモなし'}</div>
+        ${h.lat != null ? `<a href="https://www.google.com/maps/search/?api=1&query=${+h.lat},${+h.lng}" target="_blank" rel="noopener">地図で見る</a>` : ''}
+      </div>
+      <button class="x" data-i="${i}" aria-label="この記録を消す">×</button>
+    </li>`).join('');
+}
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('.x'); if (!b) return;
+  S.hist.splice(+b.dataset.i, 1); save(); renderHist(); toast('消しました');
+});
+
+// ---- render ----
+let shown = null;
+function render(fit) {
+  const c = S.cur;
+  $('empty').classList.toggle('hidden', !!c);
+  $('now').classList.toggle('hidden', !c);
+  if (c) {
+    $('pic').src = c.img;
+    $('memo').value = c.memo || '';
+    if (c.lat == null && !$('gpsnote').textContent) $('gpsnote').textContent = '位置を取得中…';
+    else if (c.lat != null && c.acc) $('gpsnote').textContent = `位置の誤差：約${Math.round(c.acc)}m（立体駐車場などではズレやすいので、必要なら「位置を直す」で調整）`;
+    drawMap(fit || shown !== c.id);
+    shown = c.id;
+    startWatch(); updateInfo();
+  } else {
+    stopWatch(); shown = null; $('gpsnote').textContent = '';
+    if (carM && map) { map.removeLayer(carM); carM = null; }
+  }
+  renderHist();
+}
+render(true);
+}
+</script>
+</body>
+</html>
